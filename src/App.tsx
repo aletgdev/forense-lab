@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { CATALOG, LEVEL_LABEL, TYPE_LABEL } from './catalog'
 import type { CatalogItem, ItemType, Level } from './catalog'
+import M57JeanChallenge from './M57JeanChallenge'
 
 type Theme = 'light' | 'dark'
 
@@ -136,6 +137,7 @@ function CatalogCard({ item }: { item: CatalogItem }) {
             Ver descarga
             <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
           </a>
+          {item.id === 'm57-jean' && <M57JeanChallenge />}
         </div>
       </div>
     </article>
