@@ -1,6 +1,8 @@
 name: Test y despliegue al VPS
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -10,10 +12,11 @@ permissions:
 
 jobs:
   verificar-y-desplegar:
+    name: Validar catálogo
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: despliegue-vps
+      group: forense-lab-${{ github.ref }}
       cancel-in-progress: false
     steps:
       - name: Descargar el código
@@ -38,34 +41,30 @@ jobs:
       - name: Ejecutar el linter
         run: pnpm lint
 
+      - name: Ejecutar las pruebas del catálogo
+        run: node --test tests/catalog.test.mts
+
       - name: Compilar
         run: pnpm build
 
-      - name: Desplegar dist al VPS por SSH
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      - name: Desplegar dist/ al VPS por SSH
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          : "${VPS_HOST:?Falta el secreto VPS_HOST}"
-          : "${VPS_USER:?Falta el secreto VPS_USER}"
-          : "${VPS_PORT:?Falta el secreto VPS_PORT}"
-          : "${VPS_SSH_KEY:?Falta el secreto VPS_SSH_KEY}"
-          : "${VPS_KNOWN_HOSTS:?Falta el secreto VPS_KNOWN_HOSTS}"
-          test -s dist/index.html
-
-          umask 077
-          ssh_dir=$(mktemp -d)
-          trap 'rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
-          printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          ssh_command="ssh -p $VPS_PORT -i $ssh_dir/key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$ssh_dir/known_hosts"
-          destination="$VPS_USER@$VPS_HOST:/var/www/imagenes-forenses/"
-
-          # Publica el HTML al final y conserva los assets de versiones anteriores.
-          rsync -az --delay-updates --exclude='/index.html' -e "$ssh_command" dist/ "$destination"
-          rsync -az --delay-updates -e "$ssh_command" dist/index.html "$destination"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/clave_despliegue
+          chmod 600 ~/.ssh/clave_despliegue
+          SSH="ssh -i ~/.ssh/clave_despliegue -p $VPS_PORT -o StrictHostKeyChecking=accept-new -o BatchMode=yes"
+          # La carpeta destino es la del vhost de nginx. Debe existir y ser
+          # escribible por el usuario SSH (ver paso previo único en el README);
+          # este mkdir solo la crea si el usuario ya puede escribir en /var/www.
+          $SSH "$VPS_USER@$VPS_HOST" "mkdir -p /var/www/imagenes-forenses"
+          # rsync --delete: sube el contenido de dist/ (sin subcarpeta dist)
+          # y borra en el VPS los assets viejos que ya no existan.
+          rsync -az --delete -e "$SSH" dist/ "$VPS_USER@$VPS_HOST:/var/www/imagenes-forenses/"
+          rm -f ~/.ssh/clave_despliegue
