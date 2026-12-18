@@ -163,6 +163,7 @@ export default function App() {
   function toggleTheme() {
     const nextTheme = isDark ? 'light' : 'dark'
     setTheme(nextTheme)
+    document.documentElement.dataset.theme = nextTheme
 
     try {
       window.localStorage.setItem(themeStorageKey, nextTheme)
