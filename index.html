@@ -2,6 +2,26 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <style>
+      :root {
+        color-scheme: dark;
+        background-color: #020617;
+      }
+
+      :root[data-theme="light"] {
+        color-scheme: light;
+        background-color: #f8fafc;
+      }
+    </style>
+    <script>
+      try {
+        if (localStorage.getItem('forense-lab-theme') === 'light') {
+          document.documentElement.dataset.theme = 'light'
+        }
+      } catch {
+        // Conserva el tema oscuro si el almacenamiento no está disponible.
+      }
+    </script>
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=2" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Forense Lab</title>
