@@ -1,0 +1,70 @@
+name: Test y despliegue al VPS
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar-y-desplegar:
+    name: Validar catálogo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: forense-lab-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: '12.30.1'
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Ejecutar el linter
+        run: pnpm lint
+
+      - name: Ejecutar las pruebas del catálogo
+        run: node --test tests/catalog.test.mts
+
+      - name: Compilar
+        run: pnpm build
+
+      - name: Desplegar dist/ al VPS por SSH
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/clave_despliegue
+          chmod 600 ~/.ssh/clave_despliegue
+          SSH="ssh -i ~/.ssh/clave_despliegue -p $VPS_PORT -o StrictHostKeyChecking=accept-new -o BatchMode=yes"
+          # La carpeta destino es la del vhost de nginx. Debe existir y ser
+          # escribible por el usuario SSH (ver paso previo único en el README);
+          # este mkdir solo la crea si el usuario ya puede escribir en /var/www.
+          $SSH "$VPS_USER@$VPS_HOST" "mkdir -p /var/www/imagenes-forenses"
+          # rsync --delete: sube el contenido de dist/ (sin subcarpeta dist)
+          # y borra en el VPS los assets viejos que ya no existan.
+          rsync -az --delete -e "$SSH" dist/ "$VPS_USER@$VPS_HOST:/var/www/imagenes-forenses/"
+          rm -f ~/.ssh/clave_despliegue
