@@ -279,6 +279,26 @@ export default function App() {
           </div>
         )}
       </main>
+      <footer className="border-t border-slate-200 bg-white in-[.catalog-dark]:border-slate-800 in-[.catalog-dark]:bg-slate-900">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 text-sm sm:px-8">
+          <span className="font-semibold">Forense Lab</span>
+
+          <nav aria-label="Enlaces del pie de página" className="flex flex-wrap gap-x-5 gap-y-2">
+            <a
+              href="https://github.com/aletgdev/forense-lab"
+              className="text-teal-800 hover:underline in-[.catalog-dark]:text-teal-300"
+            >
+              Código fuente
+            </a>
+            <a
+              href="https://github.com/aletgdev/forense-lab/issues/new"
+              className="text-teal-800 hover:underline in-[.catalog-dark]:text-teal-300"
+            >
+              Reportar un enlace roto
+            </a>
+          </nav>
+        </div>
+      </footer>
     </div>
   )
 }
